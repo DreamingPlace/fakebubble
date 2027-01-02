@@ -1178,3 +1178,19 @@ test('initial attachment loads only the selected conversation; selecting another
   await f.binding.open(boot.characters[0]!.characterId, cards[0] as unknown as HTMLElement);
   assert.equal(reads, 2, 'first selection loads history, revisiting does not refetch');
 });
+
+test('the session does not start without an /account answer that never came; an /account that failed still leaves the defaults', async () => {
+  const connect = (failure: Error) =>
+    LiveBinding.connect({
+      bootstrap: async () => view(3),
+      account: async () => {
+        throw failure;
+      },
+    } as unknown as ProviderApi);
+  await assert.rejects(
+    connect(new ProviderApiError(0, 'READ_TIMED_OUT')),
+    (error: unknown) => error instanceof ProviderApiError && error.code === 'READ_TIMED_OUT',
+  );
+  for (const failure of [new ProviderApiError(503, 'INTERNAL_ERROR'), new TypeError('Failed to fetch')])
+    assert.equal((await connect(failure)).ready, true);
+});

@@ -56,6 +56,15 @@ export class ProviderApiError extends Error {
   }
 }
 
+/**
+ * The reads a session starts with. A server that takes one and never answers would leave the page on 正在验证… for ever, so each has a
+ * limit, its body included. The other calls of `send` have none: a write that was cut off may still have happened.
+ */
+const SESSION_READS = ['/bootstrap', '/account'];
+const SESSION_READ_LIMIT_MS = 15_000;
+/** The code of a session read that reached its limit (status 0: no answer came, so it can be tried again). */
+export const READ_TIMED_OUT = 'READ_TIMED_OUT';
+
 /** What the page knows about the player's account (GET /account). Signed-out pages only learn whether signup is open. */
 export type AccountFeatures = {
   /** 删除我的账号 / 清除本设备的体验数据 are available. */
@@ -251,20 +260,31 @@ export class ProviderApi implements WebProviderActions {
     }
   }
   private async send(path: string, init: RequestInit, csrf: string, humanToken?: string): Promise<unknown> {
-    const response = await this.fetcher(`/api/web/provider${path}`, {
-      ...init,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: {
-        ...(init.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf } : {}),
-        ...(humanToken ? { 'X-Turnstile-Token': humanToken } : {}),
-      },
-    });
+    const limit = SESSION_READS.includes(path) ? new AbortController() : null;
+    const timer = limit && setTimeout(() => limit.abort(), SESSION_READ_LIMIT_MS);
+    let response: Response;
     let payload: unknown = null;
     try {
-      payload = await response.json();
-    } catch {
-      throw new ProviderApiError(response.status, 'PROTOCOL_INVALID');
+      response = await this.fetcher(`/api/web/provider${path}`, {
+        ...init,
+        ...(limit ? { signal: limit.signal } : {}),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          ...(init.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf } : {}),
+          ...(humanToken ? { 'X-Turnstile-Token': humanToken } : {}),
+        },
+      });
+      try {
+        payload = await response.json();
+      } catch {
+        throw new ProviderApiError(response.status, 'PROTOCOL_INVALID');
+      }
+    } catch (error) {
+      if (limit?.signal.aborted) throw new ProviderApiError(0, READ_TIMED_OUT);
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     if (!response.ok) {
       const failure = record(payload).error as Record<string, unknown> | undefined;

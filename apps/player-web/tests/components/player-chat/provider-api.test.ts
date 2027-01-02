@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
+import { isRetryable } from '../../../src/features/prototype/session-gate.ts';
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import type { WebProviderOperation } from '../../../../../packages/contracts/web-provider.ts';
 
@@ -89,4 +90,65 @@ test('a redemption answer must be exactly an entitlement and a duplicate flag; a
       (error: unknown) => error instanceof ProviderApiError && error.code === 'PROTOCOL_INVALID',
     );
   }
+});
+
+/** Takes a request and never answers it; with `body` the headers come and the body never does. Only the request's own signal ends it. */
+const silent = (signal: AbortSignal | null | undefined, body = false) => {
+  const ended = new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+  ended.catch(() => {});
+  return body ? Promise.resolve({ ok: true, status: 200, json: () => ended } as unknown as Response) : ended;
+};
+const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test('the reads a session starts with give up after 15 s without an answer; the failure is one the sheet offers 重试 for', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const refused = () => Response.json({ error: { code: 'TURNSTILE_REQUIRED' } }, { status: 403 });
+  const cases: [string, (api: ProviderApi) => Promise<unknown>, (init: RequestInit) => Promise<Response>][] = [
+    ['bootstrap', (api) => api.bootstrap(), (init) => silent(init.signal)],
+    ['bootstrap, the body never comes', (api) => api.bootstrap(), (init) => silent(init.signal, true)],
+    [
+      'bootstrap with token',
+      (api) => api.bootstrap(),
+      async (init) => ((init.headers as Record<string, string>)['X-Turnstile-Token'] ? silent(init.signal) : refused()),
+    ],
+    ['account', (api) => api.account(), (init) => silent(init.signal)],
+    ['account, the body never comes', (api) => api.account(), (init) => silent(init.signal, true)],
+  ];
+  for (const [name, read, answer] of cases) {
+    const api = new ProviderApi((_url, init) => answer(init!));
+    api.setHumanCheck(async () => 'token');
+    void api.primeHuman('site-key');
+    const failures: unknown[] = [];
+    void read(api).catch((error: unknown) => failures.push(error));
+    await settled();
+    t.mock.timers.tick(14_999);
+    await settled();
+    assert.equal(failures.length, 0, `${name}: still waiting just before 15 s`);
+    t.mock.timers.tick(1);
+    await settled();
+    const [failure] = failures;
+    assert.ok(failure instanceof ProviderApiError, name);
+    assert.deepEqual([failure.status, failure.code], [0, 'READ_TIMED_OUT'], name);
+    assert.equal(isRetryable(failure), true, name);
+  }
+});
+
+test('no other request gets a time limit, and an answer in time ends the limit', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const signals = new Map<string, AbortSignal | null | undefined>();
+  const api = new ProviderApi(async (url, init) => {
+    const path = String(url).replace('/api/web/provider', '');
+    signals.set(path, init?.signal);
+    return Response.json(path === '/bootstrap' ? syntheticProviderBootstrap() : {});
+  });
+  await api.bootstrap();
+  t.mock.timers.tick(60_000);
+  assert.equal(signals.get('/bootstrap')?.aborted, false, 'the limit ended with the answer');
+  await api.history({ characterId: 'jojo', conversationId: 'c', before: null }).catch(() => {});
+  await api.operation('op').catch(() => {});
+  await api.submit({ requestId: 'r', characterId: 'jojo', text: '你好', delivery: 'voice' }).catch(() => {});
+  await api.logout().catch(() => {});
+  signals.delete('/bootstrap');
+  assert.equal(signals.size, 4);
+  for (const [path, signal] of signals) assert.equal(signal, undefined, path);
 });

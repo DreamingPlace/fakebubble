@@ -56,17 +56,25 @@ export interface TurnstileStats {
   withToken: number;
   /** code requests and logins that carried a token, in order */
   accountTokens: string[];
+  /** when each request that `hold` left without an answer arrived (ms) */
+  heldAt: number[];
   /** every request that was not a GET, in order, with the number of bootstraps that had passed by then */
   writes: { call: string; sessionsBefore: number }[];
 }
 
+/** The reads a new visitor's session is made of, in order. `account` is the one after the session exists, not an early read for the site key. */
+export const SESSION_READS = ['bootstrap', 'bootstrap with token', 'account'] as const;
+
 export async function turnstileRoutes(
   context: Any,
   origin: string,
-  /** Read at every request: a caller that changes `siteKey` changes it for the next page load. */
-  options: { siteKey?: string; catalogKey?: boolean } = {},
+  /**
+   * Read at every request: a caller that changes `siteKey` changes it for the next page load, and one that clears `hold` lets the next
+   * request through. `hold` names the read that never gets an answer.
+   */
+  options: { siteKey?: string; catalogKey?: boolean; hold?: (typeof SESSION_READS)[number] | undefined } = {},
 ) {
-  const stats: TurnstileStats = { refused: 0, withToken: 0, accountTokens: [], writes: [] };
+  const stats: TurnstileStats = { refused: 0, withToken: 0, accountTokens: [], heldAt: [], writes: [] };
   const refusal = {
     status: 403,
     contentType: 'application/json',
@@ -92,8 +100,20 @@ export async function turnstileRoutes(
     const path = new URL(request.url()).pathname.slice(base.length);
     if (request.method() !== 'GET' && request.method() !== 'HEAD')
       stats.writes.push({ call: `${request.method()} ${path}`, sessionsBefore: sessions });
+    const token = request.headers()['x-turnstile-token'];
+    const read =
+      path === '/bootstrap'
+        ? token
+          ? 'bootstrap with token'
+          : 'bootstrap'
+        : path === '/account' && sessions
+          ? 'account'
+          : null;
+    if (read && read === options.hold) {
+      stats.heldAt.push(Date.now());
+      return;
+    }
     if (path === '/bootstrap') {
-      const token = request.headers()['x-turnstile-token'];
       if (!token && (await context.cookies(origin)).length === 0) {
         stats.refused++;
         return route.fulfill(refusal);
@@ -103,7 +123,6 @@ export async function turnstileRoutes(
       return route.continue();
     }
     if (path === '/account/request-code' || path === '/account/login') {
-      const token = request.headers()['x-turnstile-token'];
       if (!token) return route.fulfill(refusal);
       stats.accountTokens.push(path);
       return route.continue();

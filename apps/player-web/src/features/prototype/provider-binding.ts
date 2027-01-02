@@ -6,7 +6,7 @@ import type {
   WebProviderMessage,
   WebProviderOperation,
 } from '../../../../../packages/contracts/web-provider.ts';
-import { ProviderApi, ProviderApiError, type AccountInfo } from '../../services/provider-api.ts';
+import { ProviderApi, ProviderApiError, READ_TIMED_OUT, type AccountInfo } from '../../services/provider-api.ts';
 import { replyPauseMs } from './reply-presentation.ts';
 import { ProviderInviteController } from '../../session/provider-invite-controller.ts';
 import { mountChatMenu } from '../cocreation/chat-menu.ts';
@@ -245,16 +245,19 @@ export class LiveBinding {
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
     const binding = new LiveBinding(api, await api.bootstrap(), wait);
-    await binding.loadAccount();
+    await binding.loadAccount(true);
     return binding;
   }
-  /** Best effort: the chat works without it, the account entries just stay at their guest defaults. */
-  private async loadAccount() {
+  /**
+   * Best effort: the chat works without it, the account entries just stay as they are. Only at the start of a session an answer that
+   * never came is a failure: the server is not answering, and the sheet's 重试 is better than a signed-up player shown as a guest.
+   */
+  private async loadAccount(starting = false) {
     if (typeof this.api.account !== 'function') return;
     try {
       this.account = await this.api.account();
-    } catch {
-      /* keep the defaults */
+    } catch (error) {
+      if (starting && error instanceof ProviderApiError && error.code === READ_TIMED_OUT) throw error;
     }
   }
   private get hasLogin() {

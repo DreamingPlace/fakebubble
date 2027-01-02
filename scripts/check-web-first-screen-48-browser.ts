@@ -7,6 +7,7 @@ import { decodePng } from './png-pixels.ts';
 import {
   CLICK_SITE_KEY,
   PROFILES,
+  SESSION_READS,
   TEST_SITE_KEY,
   TIMING_SCRIPT,
   realClock,
@@ -40,7 +41,10 @@ import {
  *   8. a check that asks for a click (Cloudflare's test key that always does), on Chromium and WebKit: from the account sheet's sign-up
  *      发送验证码, its 忘记密码 发送验证码 and its 登录, and from a new guest's own check, the box is in the window, on top of the open sheet
  *      and takes the click, and then the request goes out with its token; closing the sheet ends the check. With the always-pass key the
- *      same three show nothing.
+ *      same three show nothing;
+ *   9. a server that never answers, on Chromium and WebKit: a new visitor's bootstrap, the bootstrap with the token and /account are held
+ *      back in turn. The tapped card's sheet says 正在验证… and, 15 s after the held request, offers 重试; with the answers back, 重试
+ *      opens the tapped chat.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -69,13 +73,16 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true, signup: true });
 const pw = loadPlaywright();
 const phone = { ...pw.devices['Pixel 7'], viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true };
-/** A phone context that lands on 瓜瓜 (a chat card): the fixture's random landing could be a character that is not open yet. */
+/** The page lands on 瓜瓜 (a chat card): the fixture's random landing could be a character that is not open yet. */
+const landOnChatCard = (ctx: Any) =>
+  ctx.addInitScript(() =>
+    localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
+  );
+/** A phone context that lands on a chat card. */
 const newPhone = async (browser: Any = f.browser) => {
   const ctx = await browser.newContext(phone);
   await realClock(ctx); // (the real Turnstile compares the clock; see realClock)
-  await ctx.addInitScript(() =>
-    localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
-  );
+  await landOnChatCard(ctx);
   return ctx;
 };
 const watch = (page: Any, label: string) => {
@@ -264,9 +271,7 @@ try {
     [1440, 900, 'desktop'],
   ] as const) {
     const ctx = await f.browser.newContext({ viewport: { width, height }, ignoreHTTPSErrors: true });
-    await ctx.addInitScript(() =>
-      localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
-    );
+    await landOnChatCard(ctx);
     // hold the catalog AND the session back so the skeleton can be measured (a quick session would draw the page from itself), then let go
     let release: (() => void) | undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -726,8 +731,11 @@ try {
     await ctx.close();
   }
 
-  // ---- 8. a check that asks for a click ----
+  // ---- 8. a check that asks for a click; 9. a server that never answers ----
   {
+    // The server lets one address make 32 new guests a day, and every visitor of this script comes from the same address: with the
+    // sections above, the visitors below are more than that, and the last ones would be refused as RATE_LIMITED.
+    f.store.run('DELETE FROM web_local_guest_budget');
     // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
     // only one passes its clicks on to that frame. So the density is 1 here and every case has a browser of its own.
     const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
@@ -737,7 +745,7 @@ try {
     } catch (error) {
       console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
     }
-    const open = async (engine: string, type: Any, device: Any, options: { siteKey: string }) => {
+    const open = async (engine: string, type: Any, device: Any, options: Parameters<typeof turnstileRoutes>[2]) => {
       const browser = await type.launch();
       const ctx = await browser.newContext(device);
       if (engine === 'chromium') await realClock(ctx);
@@ -944,6 +952,50 @@ try {
         }
         await browser.close();
       },
+      // the server takes a request of a first visit and never answers it
+      ...SESSION_READS.map((hold) => async () => {
+        const label = `${engine[0]} ${hold} never answered`;
+        const options: Parameters<typeof turnstileRoutes>[2] = { siteKey: TEST_SITE_KEY, hold };
+        const { browser, ctx, page, stats } = await open(...engine, options);
+        watch(page, label);
+        await landOnChatCard(ctx);
+        await page.goto(`${f.origin}/`);
+        await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
+        await tapCard(page);
+        await page.locator('.vs-root[data-open="true"]').waitFor({ timeout: 5000 });
+        const line = await page.locator('.vs-line').textContent();
+        check(line === '正在验证…', `${label}: the tap's sheet says it is waiting (${line})`);
+        const offered = await page
+          .locator('.vs-root[data-state="failed"][data-open="true"] .vs-retry')
+          .waitFor({ state: 'visible', timeout: 40_000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        const took = (Date.now() - stats.heldAt[0]!) / 1000;
+        check(stats.heldAt.length === 1, `${label}: one request was held back (${stats.heldAt.length})`);
+        check(
+          offered && took >= 14.5 && took <= 20,
+          offered
+            ? `${label}: 重试 shows 15 s after the request (${took.toFixed(1)} s)`
+            : `${label}: 重试 never showed; the sheet still says ${await page.locator('.vs-line').textContent()}`,
+        );
+        metrics[label] = offered ? `${took.toFixed(1)} s` : 'no retry';
+        await shot(page, label.replaceAll(' ', '-'));
+        if (offered) {
+          options.hold = undefined;
+          await page.locator('.vs-retry').click();
+          const opened = await page
+            .locator('.page-shell[data-phase="chat"]')
+            .waitFor({ timeout: 30_000 })
+            .then(
+              () => true,
+              () => false,
+            );
+          check(opened && !(await sheetOpen(page)), `${label}: 重试 opens the tapped chat and the sheet is gone`);
+        }
+        await browser.close();
+      }),
     ]);
     // four at a time
     await Promise.all(
